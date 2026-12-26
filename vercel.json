@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "create-react-app",
+  "installCommand": "cd my-website-main && npm ci",
+  "buildCommand": "cd my-website-main && npm run build",
+  "outputDirectory": "my-website-main/build",
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

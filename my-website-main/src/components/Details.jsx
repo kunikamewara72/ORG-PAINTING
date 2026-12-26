@@ -35,14 +35,16 @@ export function useEnquiryForm() {
   const [status, setStatus] = useState("idle");
   const onSubmit = async (event) => {
     event.preventDefault();
+    const form = event.currentTarget;
     setStatus("sending");
-    try { await sendEnquiry(event.currentTarget); setStatus("success"); event.currentTarget.reset(); }
+    try { const result = await sendEnquiry(form); setStatus(result?.delivery === "whatsapp" ? "success-whatsapp" : "success"); form.reset(); }
     catch { setStatus("error"); }
   };
   return { status, onSubmit };
 }
 
 export function EnquiryStatus({ status, testId }) {
+  if (status === "success-whatsapp") return <div className="success-message" data-testid={`${testId}-success`}><strong>Your message is ready in WhatsApp.</strong><p>Send it there to finish your enquiry.</p></div>;
   if (status === "success") return <div className="success-message" data-testid={`${testId}-success`}><strong>Thank you for reaching out.</strong><p>We’ll be in touch soon.</p><a href={generalWhatsApp()} target="_blank" rel="noreferrer" data-testid={`${testId}-success-whatsapp`}>Message us on WhatsApp</a></div>;
   if (status === "error") return <p role="alert" data-testid={`${testId}-error`}>We couldn’t send your enquiry. Please try again.</p>;
   return null;
