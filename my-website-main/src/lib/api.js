@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { ARTISTS, EVENTS, PAINTINGS } from "@/data";
 
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+const API = `${process.env.REACT_APP_BACKEND_URL || "http://localhost:8000"}/api`;
 
 const get = async (path) => {
   const res = await fetch(`${API}${path}`);
@@ -8,11 +9,11 @@ const get = async (path) => {
   return res.json();
 };
 
-const useList = (name) => useQuery({ queryKey: [name], queryFn: () => get(`/${name}`) }).data || [];
+const useList = (name, fallback = []) => useQuery({ queryKey: [name], queryFn: () => get(`/${name}`) }).data || fallback;
 
-export const usePaintings = () => useList("paintings");
-export const useArtists = () => useList("artists");
-export const useEvents = () => useList("events");
+export const usePaintings = () => useList("paintings", PAINTINGS);
+export const useArtists = () => useList("artists", ARTISTS);
+export const useEvents = () => useList("events", EVENTS);
 
 export const sendEnquiry = async (form) => {
   const res = await fetch(`${API}/enquiries`, {

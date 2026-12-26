@@ -4,7 +4,6 @@ export const STUDIO = {
   phoneTel: "+918952027373",
   whatsapp: "918952027373",
   email: "info@grihumearthystudio.com",
-  addressLines: ["Udaipur, Rajasthan", "India"],
   instagramUrl: "",
   instagramHandle: "",
   hours: "",
@@ -31,7 +30,7 @@ export const paintingWhatsApp = (p) => waLink(`Hello Rachivyora, I am interested
 
 export const paintingUrl = (p) => `${window.location.origin}/collection/${p.slug}`;
 
-export const paintingShareWhatsApp = (p) => `https://wa.me/?text=${encodeURIComponent(`${p.title} by ${p.artist} — ${formatPrice(p.price)}\nRachivyora, Udaipur\n${paintingUrl(p)}`)}`;
+export const paintingShareWhatsApp = (p) => `https://wa.me/?text=${encodeURIComponent(`${p.title} by ${p.artist} — ${formatPrice(p.price)}\nRachivyora\n${paintingUrl(p)}`)}`;
 
 export const wishlistWhatsApp = (list) => waLink(`Hello Rachivyora, I am interested in these paintings:\n\n${list.map((p, i) => `${i + 1}. *${p.title}* by ${p.artist} — ${formatPrice(p.price)}`).join("\n")}\n\nTotal: ${formatPrice(list.reduce((sum, p) => sum + p.price, 0))}\n\nAre they available?`);
 

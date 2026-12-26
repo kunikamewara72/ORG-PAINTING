@@ -106,9 +106,20 @@ let webpackConfig = {
   },
   webpack: {
     alias: {
-      '@': path.resolve(__dirname, 'src'),
+      '@': path.resolve(__dirname, '..', 'src'),
     },
     configure: (webpackConfig) => {
+
+      // Application source is stored one directory above this CRA package.
+      webpackConfig.resolve.plugins = webpackConfig.resolve.plugins.filter(
+        (plugin) => plugin.constructor.name !== "ModuleScopePlugin",
+      );
+      const babelRule = webpackConfig.module.rules
+        .flatMap((rule) => rule.oneOf || [])
+        .find((rule) => rule.loader && rule.loader.includes("babel-loader"));
+      if (babelRule) {
+        babelRule.include = [path.resolve(__dirname, "..", "src")];
+      }
 
       // Add ignored patterns to reduce watched directories
         webpackConfig.watchOptions = {
