@@ -4,6 +4,8 @@ import { motion, useScroll, useTransform } from "framer-motion";
 import Lenis from "lenis";
 import { ArrowUpRight, ChevronDown, MapPin, Menu, MessageCircle, Search, X } from "lucide-react";
 import { PageRouterView, ThemeToggle } from "@/pages/pages";
+import { VendorPage } from "@/pages/Vendors";
+import { AdminPage } from "@/pages/Admin";
 import { BudgetFilter, DetailModal, EnquiryStatus, StatusTag, StudioContact, WhatsAppLink, clickable, useEnquiryForm } from "@/components/Details";
 import { STUDIO, inBudget, dateParts, formatPrice, generalWhatsApp, paintingWhatsApp } from "@/constants/studio";
 import { useArtists, useEvents, usePaintings } from "@/lib/api";
@@ -15,6 +17,7 @@ const images = {
   pottery: "https://images.unsplash.com/photo-1783033870222-25fcc2008cb1?q=85&w=1000&auto=format&fit=crop",
 };
 const categories = ["All works", "Abstract Art", "Canvas Painting", "Traditional Art", "Modern Art", "Landscape", "Portrait", "Handmade Art"];
+const normalizePagePath = (pathname) => pathname.replace(/\/+$/, "") || "/";
 
 const Reveal = ({ children, className = "", delay = 0 }) => <motion.div className={className} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.16 }} transition={{ duration: .8, delay, ease: [0.22, 1, .36, 1] }}>{children}</motion.div>;
 
@@ -22,7 +25,7 @@ const Logo = ({ light = false, footer = false }) => <BrandLogo light={light} foo
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [page, setPage] = useState(() => window.location.pathname === "/" ? "/" : window.location.pathname);
+  const [page, setPage] = useState(() => normalizePagePath(window.location.pathname));
   const [dark, setDark] = useState(() => localStorage.getItem("grihum-theme") === "dark");
   const [activeCategory, setActiveCategory] = useState("All works");
   const [search, setSearch] = useState("");
@@ -40,7 +43,7 @@ function App() {
   const openPage = (path) => { window.history.pushState({}, "", path); setPage(path); setMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   useEffect(() => {
-    const handlePopState = () => setPage(window.location.pathname === "/" ? "/" : window.location.pathname);
+    const handlePopState = () => setPage(normalizePagePath(window.location.pathname));
     window.addEventListener("popstate", handlePopState);
     document.title = "Rachivyora — Where Art Meets Soul";
     const description = document.querySelector('meta[name="description"]');
@@ -59,6 +62,8 @@ function App() {
       "/collection": ["Original Paintings & Art | Rachivyora", "Explore original paintings, abstract art, traditional art and handmade artwork."],
       "/artists": ["Artists & Contemporary Makers | Rachivyora", "Meet the independent artists and contemporary makers behind our original artwork."],
       "/events": ["Art Workshops & Exhibitions | Rachivyora", "Join art workshops, open studios and exhibitions at Rachivyora."],
+      "/vendors": ["Artists & Studios | Rachivyora", "Meet Rachivyora artists and introduce your independent practice."],
+      "/admin": ["Admin Studio | Rachivyora", "Private Rachivyora vendor application review."],
       "/contact": ["Visit the Studio | Rachivyora", "Plan a visit to the Rachivyora studio and spend time with original art."],
       "/enquire": ["Enquire | Rachivyora", "Ask about original paintings, custom commissions, studio visits, events and collaborations."]
     }[page] || [];
@@ -72,10 +77,12 @@ function App() {
 
   const filtered = useMemo(() => paintings.filter((p) => inBudget(p, budget) && (activeCategory === "All works" || p.category === activeCategory || (activeCategory === "Canvas Painting" && p.category === "Abstract Art")) && `${p.title} ${p.artist} ${p.category}`.toLowerCase().includes(search.toLowerCase())), [paintings, activeCategory, search, budget]);
   const go = (id) => { document.querySelector(id)?.scrollIntoView({ behavior: "smooth" }); setMenuOpen(false); };
+  if (page === "/vendors") return <VendorPage dark={dark} onToggle={() => setDark((value) => !value)} onNavigate={openPage} />;
+  if (page === "/admin") return <AdminPage onNavigate={openPage} />;
   if (page !== "/") return <PageRouterView page={page} dark={dark} onToggle={() => setDark((value) => !value)} onNavigate={openPage} />;
 
   return <div className="site-shell">
-    <header className="nav" data-testid="site-navigation"><Logo /><nav className={menuOpen ? "nav-open" : ""}>{[["Home", "/"], ["Collection", "/collection"], ["Our story", "/our-story"], ["Artists", "/artists"], ["Events", "/events"], ["Visit us", "/contact"]].map(([label, href]) => <a key={label} href={href} onClick={(event) => { if (href.startsWith("/")) { event.preventDefault(); openPage(href); } else setMenuOpen(false); }} data-testid={`nav-${label.replace(" ", "-")}`}>{label}</a>)}<button className="nav-inquire" onClick={() => openPage("/enquire")} data-testid="nav-enquire-button">Enquire <ArrowUpRight size={15} /></button><ThemeToggle dark={dark} onToggle={() => setDark((value) => !value)} /></nav><button className="menu-btn" onClick={() => setMenuOpen(!menuOpen)} data-testid="mobile-menu-button" aria-label="Open menu">{menuOpen ? <X /> : <Menu />}</button></header>
+    <header className="nav" data-testid="site-navigation"><Logo /><nav className={menuOpen ? "nav-open" : ""}>{[["Home", "/"], ["Collection", "/collection"], ["Our story", "/our-story"], ["Artists", "/artists"], ["Events", "/events"], ["Vendors", "/vendors"], ["Visit us", "/contact"], ["Admin", "/admin"]].map(([label, href]) => <a key={label} href={href} onClick={(event) => { event.preventDefault(); openPage(href); }} data-testid={`nav-${label.replace(" ", "-")}`}>{label}</a>)}<button className="nav-inquire" onClick={() => openPage("/enquire")} data-testid="nav-enquire-button">Enquire <ArrowUpRight size={15} /></button><ThemeToggle dark={dark} onToggle={() => setDark((value) => !value)} /></nav><button className="menu-btn" onClick={() => setMenuOpen(!menuOpen)} data-testid="mobile-menu-button" aria-label="Open menu">{menuOpen ? <X /> : <Menu />}</button></header>
 
     <main>
       <section id="home" className="hero" ref={heroRef} data-testid="hero-section">
