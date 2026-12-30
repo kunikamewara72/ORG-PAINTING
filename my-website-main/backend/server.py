@@ -1,6 +1,6 @@
 import asyncio
 from contextlib import suppress
-from fastapi import FastAPI, APIRouter, BackgroundTasks, Query
+from fastapi import FastAPI, APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -8,13 +8,14 @@ from pymongo import ASCENDING, DESCENDING, IndexModel
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict, EmailStr
+from pydantic import BaseModel, Field, ConfigDict, EmailStr, HttpUrl
 from content import PAINTINGS, ARTISTS, EVENTS
 from typing import List, Optional
 import uuid
 from datetime import datetime, timedelta, timezone
 import re
 from emailer import send_enquiry_alert
+from admin_auth import create_admin_token, read_admin_token, verify_admin_credentials
 
 
 ROOT_DIR = Path(__file__).parent
@@ -34,6 +35,11 @@ INDEXES: dict[str, list[IndexModel]] = {
     "enquiries": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("created_at", DESCENDING)], name="created_at_desc"),
+    ],
+    "vendor_applications": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("created_at", DESCENDING)], name="created_at_desc"),
+        IndexModel([("status", ASCENDING), ("created_at", DESCENDING)], name="status_created_at"),
     ],
 }
 
@@ -99,6 +105,70 @@ class EnquiryCreate(BaseModel):
     topic: str = Field(default="Artwork enquiry", max_length=80)
     message: str = Field(min_length=1, max_length=2000)
     subject: Optional[str] = Field(default=None, max_length=160)
+
+
+class AdminLogin(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=200)
+
+
+class VendorApplicationCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    email: EmailStr
+    phone: str = Field(min_length=5, max_length=40)
+    location: str = Field(min_length=2, max_length=120)
+    medium: str = Field(min_length=2, max_length=100)
+    portfolio_url: Optional[HttpUrl] = Field(default=None)
+    biography: str = Field(min_length=30, max_length=3000)
+
+
+class VendorStatusUpdate(BaseModel):
+    status: str
+
+
+async def require_admin(authorization: str | None = Header(default=None)) -> str:
+    scheme, _, token = (authorization or "").partition(" ")
+    email = read_admin_token(token) if scheme.casefold() == "bearer" and token else None
+    if not email:
+        raise HTTPException(status_code=401, detail="Administrator sign-in required")
+    return email
+
+
+@api_router.post("/admin/login")
+async def admin_login(credentials: AdminLogin):
+    if len(os.environ.get("ADMIN_JWT_SECRET", "")) < 32:
+        raise HTTPException(status_code=503, detail="Administrator sign-in is not configured")
+    if not verify_admin_credentials(str(credentials.email), credentials.password):
+        raise HTTPException(status_code=401, detail="Email or password is incorrect")
+    return {"access_token": create_admin_token(str(credentials.email)), "token_type": "bearer", "expires_in": 14400}
+
+
+@api_router.post("/vendor-applications", status_code=201)
+async def create_vendor_application(application: VendorApplicationCreate):
+    now = datetime.now(timezone.utc)
+    recent = await db.vendor_applications.count_documents({"created_at": {"$gte": (now - timedelta(minutes=10)).isoformat()}})
+    if recent >= 12:
+        raise HTTPException(status_code=429, detail="Please try again in a few minutes")
+    doc = application.model_dump(mode="json")
+    doc.update({"id": str(uuid.uuid4()), "status": "pending", "created_at": now.isoformat()})
+    await db.vendor_applications.insert_one(doc)
+    return {"id": doc["id"], "received": True}
+
+
+@api_router.get("/admin/vendor-applications")
+async def list_vendor_applications(_: str = Depends(require_admin), limit: int = Query(100, ge=1, le=200)):
+    records = await db.vendor_applications.find({}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    return records
+
+
+@api_router.patch("/admin/vendor-applications/{application_id}")
+async def update_vendor_application(application_id: str, update: VendorStatusUpdate, _: str = Depends(require_admin)):
+    if update.status not in {"pending", "approved", "rejected"}:
+        raise HTTPException(status_code=422, detail="Status must be pending, approved, or rejected")
+    result = await db.vendor_applications.update_one({"id": application_id}, {"$set": {"status": update.status, "reviewed_at": datetime.now(timezone.utc).isoformat()}})
+    if not result.matched_count:
+        raise HTTPException(status_code=404, detail="Vendor application not found")
+    return {"id": application_id, "status": update.status}
 
 
 ALERTS_PER_10_MIN = 8  # the mail service allows about 10 sends per 10 minutes per app
